@@ -1,0 +1,6 @@
+{
+  "name": "Mehmaan",
+  "description": "Bilingual Urdu & English Hotel, Guest House & Restaurant Management app for Pakistan with offline-first billing, POS, KDS, voice assistant, and thermal/PDF printing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

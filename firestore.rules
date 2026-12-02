@@ -1,0 +1,390 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // --- Validation Helpers ---
+
+    function isValidProperty(data, userId) {
+      return isStr(data.userId, 1, 128) && data.userId == userId &&
+             isStr(data.nameEn, 1, 100) &&
+             isStr(data.nameUr, 0, 100) &&
+             isStr(data.city, 0, 80) &&
+             isStr(data.address, 0, 200) &&
+             isStr(data.phone, 0, 30) &&
+             isStr(data.ntnNumber, 0, 40) &&
+             isStr(data.strnNumber, 0, 40) &&
+             data.taxRatePercent is number && data.taxRatePercent >= 0 && data.taxRatePercent <= 50 &&
+             data.serviceChargePercent is number && data.serviceChargePercent >= 0 && data.serviceChargePercent <= 30 &&
+             data.weekendMultiplier is number && data.weekendMultiplier >= 0.5 && data.weekendMultiplier <= 5.0 &&
+             isStr(data.invoiceHeader, 0, 200) &&
+             isStr(data.invoiceFooter, 0, 200) &&
+             data.invoiceLangMode in ['en', 'ur', 'both'] &&
+             data.preferredLang in ['en', 'ur'] &&
+             data.useUrduDigits is bool &&
+             data.onboardingCompleted is bool;
+    }
+
+    function isValidRoom(data, userId) {
+      return isStr(data.userId, 1, 128) && data.userId == userId &&
+             isValidId(data.propertyId) &&
+             isStr(data.roomNumber, 1, 20) &&
+             isStr(data.floor, 0, 20) &&
+             data.type in ['SINGLE', 'DOUBLE', 'FAMILY', 'SUITE'] &&
+             data.pricePerNight is number && data.pricePerNight >= 0 && data.pricePerNight <= 500000 &&
+             data.capacity is int && data.capacity >= 1 && data.capacity <= 20 &&
+             isStr(data.amenities, 0, 300) &&
+             data.status in ['AVAILABLE', 'OCCUPIED', 'RESERVED', 'CLEANING', 'MAINTENANCE'] &&
+             isStr(data.currentBookingId, 0, 128) &&
+             isStr(data.notes, 0, 300);
+    }
+
+    function isValidGuest(data, userId) {
+      return isStr(data.userId, 1, 128) && data.userId == userId &&
+             isValidId(data.propertyId) &&
+             isStr(data.name, 1, 100) &&
+             isStr(data.phone, 0, 30) &&
+             isStr(data.cnic, 0, 40) &&
+             isStr(data.address, 0, 250) &&
+             isStr(data.idPhotoUri, 0, 500) &&
+             data.totalVisits is int && data.totalVisits >= 0 && data.totalVisits <= 10000 &&
+             data.totalSpent is number && data.totalSpent >= 0 &&
+             isStr(data.notes, 0, 300);
+    }
+
+    function isValidBooking(data, userId) {
+      return isStr(data.userId, 1, 128) && data.userId == userId &&
+             isValidId(data.propertyId) &&
+             isValidId(data.roomId) &&
+             isStr(data.roomNumber, 1, 20) &&
+             isStr(data.guestId, 0, 128) &&
+             isStr(data.guestName, 1, 100) &&
+             isStr(data.guestPhone, 0, 30) &&
+             isStr(data.guestCnic, 0, 40) &&
+             isStr(data.guestAddress, 0, 250) &&
+             data.numGuests is int && data.numGuests >= 1 && data.numGuests <= 20 &&
+             data.checkInMillis is int && data.checkInMillis >= 0 &&
+             data.checkOutMillis is int && data.checkOutMillis >= data.checkInMillis &&
+             data.nights is int && data.nights >= 1 && data.nights <= 365 &&
+             data.nightlyRate is number && data.nightlyRate >= 0 &&
+             data.extraCharges is number && data.extraCharges >= 0 &&
+             data.restaurantTotal is number && data.restaurantTotal >= 0 &&
+             data.discountAmount is number && data.discountAmount >= 0 &&
+             data.taxAmount is number && data.taxAmount >= 0 &&
+             data.serviceChargeAmount is number && data.serviceChargeAmount >= 0 &&
+             data.advancePaid is number && data.advancePaid >= 0 &&
+             data.paidAmount is number && data.paidAmount >= 0 &&
+             data.paymentMethod in ['NONE', 'CASH', 'CARD', 'BANK', 'JAZZCASH', 'EASYPAISA'] &&
+             isStr(data.paymentRef, 0, 80) &&
+             data.status in ['RESERVED', 'CHECKED_IN', 'CHECKED_OUT', 'CANCELLED'] &&
+             isStr(data.notes, 0, 300);
+    }
+
+    function isValidMenuItem(data, userId) {
+      return isStr(data.userId, 1, 128) && data.userId == userId &&
+             isValidId(data.propertyId) &&
+             isStr(data.nameEn, 1, 100) &&
+             isStr(data.nameUr, 0, 100) &&
+             isStr(data.category, 1, 50) &&
+             data.price is number && data.price >= 0 && data.price <= 200000 &&
+             data.halfPrice is number && data.halfPrice >= 0 && data.halfPrice <= 200000 &&
+             data.available is bool &&
+             data.prepMinutes is int && data.prepMinutes >= 0 && data.prepMinutes <= 240;
+    }
+
+    function isValidOrder(data, userId) {
+      return isStr(data.userId, 1, 128) && data.userId == userId &&
+             isValidId(data.propertyId) &&
+             isStr(data.orderNumber, 1, 30) &&
+             data.orderType in ['DINE_IN', 'TAKEAWAY', 'DELIVERY', 'ROOM_SERVICE'] &&
+             isStr(data.tableNumber, 0, 20) &&
+             isStr(data.bookingId, 0, 128) &&
+             isStr(data.roomNumber, 0, 20) &&
+             isStr(data.guestName, 0, 100) &&
+             isStr(data.itemsSummary, 1, 2000) &&
+             data.items is list && data.items.size() <= 40 && (data.items.size() == 0 || data.items[0] is string) &&
+             data.subtotal is number && data.subtotal >= 0 &&
+             data.taxAmount is number && data.taxAmount >= 0 &&
+             data.discountAmount is number && data.discountAmount >= 0 &&
+             data.total is number && data.total >= 0 &&
+             data.status in ['NEW', 'PREPARING', 'READY', 'SERVED', 'BILLED', 'CANCELLED'] &&
+             isStr(data.paymentMethod, 0, 40) &&
+             isStr(data.paymentRef, 0, 80) &&
+             data.paid is bool &&
+             isStr(data.notes, 0, 300);
+    }
+
+    function isValidInventoryItem(data, userId) {
+      return isStr(data.userId, 1, 128) && data.userId == userId &&
+             isValidId(data.propertyId) &&
+             isStr(data.nameEn, 1, 100) &&
+             isStr(data.nameUr, 0, 100) &&
+             isStr(data.category, 1, 50) &&
+             isStr(data.unit, 1, 20) &&
+             data.quantity is number && data.quantity >= 0 &&
+             data.minThreshold is number && data.minThreshold >= 0 &&
+             data.unitCost is number && data.unitCost >= 0 &&
+             isStr(data.supplierName, 0, 100);
+    }
+
+    function isValidExpense(data, userId) {
+      return isStr(data.userId, 1, 128) && data.userId == userId &&
+             isValidId(data.propertyId) &&
+             isStr(data.title, 1, 120) &&
+             isStr(data.category, 1, 50) &&
+             data.amount is number && data.amount >= 0 &&
+             isStr(data.paymentMethod, 0, 40) &&
+             isStr(data.notes, 0, 300) &&
+             data.expenseDateMillis is int && data.expenseDateMillis >= 0;
+    }
+
+    function isValidStaffMember(data, userId) {
+      return isStr(data.userId, 1, 128) && data.userId == userId &&
+             isValidId(data.propertyId) &&
+             isStr(data.name, 1, 100) &&
+             isStr(data.phone, 0, 30) &&
+             data.role in ['OWNER', 'MANAGER', 'RECEPTIONIST', 'CASHIER', 'WAITER', 'KITCHEN', 'HOUSEKEEPING'] &&
+             isStr(data.pinCode, 0, 10) &&
+             data.monthlySalary is number && data.monthlySalary >= 0 &&
+             data.advanceTaken is number && data.advanceTaken >= 0 &&
+             data.presentToday is bool &&
+             data.active is bool;
+    }
+
+    function isValidActivityLog(data, userId) {
+      return isStr(data.userId, 1, 128) && data.userId == userId &&
+             isValidId(data.propertyId) &&
+             isStr(data.actorName, 1, 100) &&
+             isStr(data.actorRole, 1, 40) &&
+             isStr(data.action, 1, 120) &&
+             isStr(data.details, 0, 400);
+    }
+
+    // --- Collection Rules under /users/{userId} ---
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow write: if false;
+
+      match /properties/{propertyId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(propertyId);
+        allow create: if isOwner(userId) && isValidId(propertyId) &&
+                         incoming().keys().hasAll(['userId', 'nameEn', 'nameUr', 'city', 'address', 'phone', 'ntnNumber', 'strnNumber', 'taxRatePercent', 'serviceChargePercent', 'weekendMultiplier', 'invoiceHeader', 'invoiceFooter', 'invoiceLangMode', 'preferredLang', 'useUrduDigits', 'onboardingCompleted', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'nameEn', 'nameUr', 'city', 'address', 'phone', 'ntnNumber', 'strnNumber', 'taxRatePercent', 'serviceChargePercent', 'weekendMultiplier', 'invoiceHeader', 'invoiceFooter', 'invoiceLangMode', 'preferredLang', 'useUrduDigits', 'onboardingCompleted', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidProperty(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(propertyId) &&
+                         isValidProperty(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['nameEn', 'nameUr', 'city', 'address', 'phone', 'ntnNumber', 'strnNumber', 'taxRatePercent', 'serviceChargePercent', 'weekendMultiplier', 'invoiceHeader', 'invoiceFooter', 'invoiceLangMode', 'preferredLang', 'useUrduDigits', 'onboardingCompleted', 'updatedAt']);
+      }
+
+      match /rooms/{roomId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(roomId);
+        allow create: if isOwner(userId) && isValidId(roomId) &&
+                         incoming().keys().hasAll(['userId', 'propertyId', 'roomNumber', 'floor', 'type', 'pricePerNight', 'capacity', 'amenities', 'status', 'currentBookingId', 'notes', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'propertyId', 'roomNumber', 'floor', 'type', 'pricePerNight', 'capacity', 'amenities', 'status', 'currentBookingId', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidRoom(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(roomId) &&
+                         isValidRoom(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().propertyId == existing().propertyId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) && (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'currentBookingId', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['roomNumber', 'floor', 'type', 'pricePerNight', 'capacity', 'amenities', 'status', 'currentBookingId', 'notes', 'updatedAt'])
+                         );
+      }
+
+      match /guests/{guestId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(guestId);
+        allow create: if isOwner(userId) && isValidId(guestId) &&
+                         incoming().keys().hasAll(['userId', 'propertyId', 'name', 'phone', 'cnic', 'address', 'idPhotoUri', 'totalVisits', 'totalSpent', 'notes', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'propertyId', 'name', 'phone', 'cnic', 'address', 'idPhotoUri', 'totalVisits', 'totalSpent', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidGuest(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(guestId) &&
+                         isValidGuest(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().propertyId == existing().propertyId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'cnic', 'address', 'idPhotoUri', 'totalVisits', 'totalSpent', 'notes', 'updatedAt']);
+      }
+
+      match /bookings/{bookingId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(bookingId);
+        allow create: if isOwner(userId) && isValidId(bookingId) &&
+                         incoming().keys().hasAll(['userId', 'propertyId', 'roomId', 'roomNumber', 'guestId', 'guestName', 'guestPhone', 'guestCnic', 'guestAddress', 'numGuests', 'checkInMillis', 'checkOutMillis', 'nights', 'nightlyRate', 'extraCharges', 'restaurantTotal', 'discountAmount', 'taxAmount', 'serviceChargeAmount', 'advancePaid', 'paidAmount', 'paymentMethod', 'paymentRef', 'status', 'notes', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'propertyId', 'roomId', 'roomNumber', 'guestId', 'guestName', 'guestPhone', 'guestCnic', 'guestAddress', 'numGuests', 'checkInMillis', 'checkOutMillis', 'nights', 'nightlyRate', 'extraCharges', 'restaurantTotal', 'discountAmount', 'taxAmount', 'serviceChargeAmount', 'advancePaid', 'paidAmount', 'paymentMethod', 'paymentRef', 'status', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidBooking(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(bookingId) &&
+                         isValidBooking(incoming(), userId) &&
+                         existing().status != 'CANCELLED' &&
+                         incoming().userId == existing().userId &&
+                         incoming().propertyId == existing().propertyId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) && (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['roomId', 'roomNumber', 'checkInMillis', 'checkOutMillis', 'nights', 'nightlyRate', 'extraCharges', 'restaurantTotal', 'discountAmount', 'taxAmount', 'serviceChargeAmount', 'advancePaid', 'paidAmount', 'paymentMethod', 'paymentRef', 'status', 'notes', 'updatedAt'])
+                         );
+      }
+
+      match /menuItems/{itemId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(itemId);
+        allow create: if isOwner(userId) && isValidId(itemId) &&
+                         incoming().keys().hasAll(['userId', 'propertyId', 'nameEn', 'nameUr', 'category', 'price', 'halfPrice', 'available', 'prepMinutes', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'propertyId', 'nameEn', 'nameUr', 'category', 'price', 'halfPrice', 'available', 'prepMinutes', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidMenuItem(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(itemId) &&
+                         isValidMenuItem(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().propertyId == existing().propertyId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) && (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['available', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['nameEn', 'nameUr', 'category', 'price', 'halfPrice', 'available', 'prepMinutes', 'updatedAt'])
+                         );
+      }
+
+      match /orders/{orderId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(orderId);
+        allow create: if isOwner(userId) && isValidId(orderId) &&
+                         incoming().keys().hasAll(['userId', 'propertyId', 'orderNumber', 'orderType', 'tableNumber', 'bookingId', 'roomNumber', 'guestName', 'itemsSummary', 'items', 'subtotal', 'taxAmount', 'discountAmount', 'total', 'status', 'paymentMethod', 'paymentRef', 'paid', 'notes', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'propertyId', 'orderNumber', 'orderType', 'tableNumber', 'bookingId', 'roomNumber', 'guestName', 'itemsSummary', 'items', 'subtotal', 'taxAmount', 'discountAmount', 'total', 'status', 'paymentMethod', 'paymentRef', 'paid', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidOrder(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(orderId) &&
+                         isValidOrder(incoming(), userId) &&
+                         existing().status != 'CANCELLED' &&
+                         incoming().userId == existing().userId &&
+                         incoming().propertyId == existing().propertyId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) && (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paymentMethod', 'paymentRef', 'paid', 'discountAmount', 'taxAmount', 'total', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['tableNumber', 'itemsSummary', 'items', 'subtotal', 'taxAmount', 'discountAmount', 'total', 'status', 'paymentMethod', 'paymentRef', 'paid', 'notes', 'updatedAt'])
+                         );
+      }
+
+      match /inventory/{itemId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(itemId);
+        allow create: if isOwner(userId) && isValidId(itemId) &&
+                         incoming().keys().hasAll(['userId', 'propertyId', 'nameEn', 'nameUr', 'category', 'unit', 'quantity', 'minThreshold', 'unitCost', 'supplierName', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'propertyId', 'nameEn', 'nameUr', 'category', 'unit', 'quantity', 'minThreshold', 'unitCost', 'supplierName', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidInventoryItem(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(itemId) &&
+                         isValidInventoryItem(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().propertyId == existing().propertyId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['nameEn', 'nameUr', 'category', 'unit', 'quantity', 'minThreshold', 'unitCost', 'supplierName', 'updatedAt']);
+      }
+
+      match /expenses/{expenseId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(expenseId);
+        allow create: if isOwner(userId) && isValidId(expenseId) &&
+                         incoming().keys().hasAll(['userId', 'propertyId', 'title', 'category', 'amount', 'paymentMethod', 'notes', 'expenseDateMillis', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'propertyId', 'title', 'category', 'amount', 'paymentMethod', 'notes', 'expenseDateMillis', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidExpense(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(expenseId) &&
+                         isValidExpense(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().propertyId == existing().propertyId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'amount', 'paymentMethod', 'notes', 'expenseDateMillis', 'updatedAt']);
+      }
+
+      match /staff/{staffId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(staffId);
+        allow create: if isOwner(userId) && isValidId(staffId) &&
+                         incoming().keys().hasAll(['userId', 'propertyId', 'name', 'phone', 'role', 'pinCode', 'monthlySalary', 'advanceTaken', 'presentToday', 'active', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'propertyId', 'name', 'phone', 'role', 'pinCode', 'monthlySalary', 'advanceTaken', 'presentToday', 'active', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidStaffMember(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(staffId) &&
+                         isValidStaffMember(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().propertyId == existing().propertyId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) && (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['presentToday', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'role', 'pinCode', 'monthlySalary', 'advanceTaken', 'presentToday', 'active', 'updatedAt'])
+                         );
+      }
+
+      match /activityLogs/{logId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow create: if isOwner(userId) && isValidId(logId) &&
+                         incoming().keys().hasAll(['userId', 'propertyId', 'actorName', 'actorRole', 'action', 'details', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'propertyId', 'actorName', 'actorRole', 'action', 'details', 'createdAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidActivityLog(incoming(), userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+    }
+  }
+}

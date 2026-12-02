@@ -1,0 +1,306 @@
+{
+  "entities": {
+    "Property": {
+      "title": "Property",
+      "description": "Hotel, guest house, or restaurant branch configuration and tax/receipt settings.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "nameEn": { "type": "string", "description": "Property name in English" },
+        "nameUr": { "type": "string", "description": "Property name in Urdu" },
+        "city": { "type": "string", "description": "City or region in Pakistan" },
+        "address": { "type": "string", "description": "Street address" },
+        "phone": { "type": "string", "description": "Contact phone number" },
+        "ntnNumber": { "type": "string", "description": "National Tax Number (NTN)" },
+        "strnNumber": { "type": "string", "description": "Sales Tax Registration Number (STRN)" },
+        "taxRatePercent": { "type": "number", "description": "Configurable GST / Provincial sales tax percentage" },
+        "serviceChargePercent": { "type": "number", "description": "Configurable service charge percentage" },
+        "weekendMultiplier": { "type": "number", "description": "Seasonal or weekend rate multiplier" },
+        "invoiceHeader": { "type": "string", "description": "Custom invoice header note" },
+        "invoiceFooter": { "type": "string", "description": "Custom invoice footer message" },
+        "invoiceLangMode": { "type": "string", "enum": ["en", "ur", "both"], "description": "Invoice print language mode" },
+        "preferredLang": { "type": "string", "enum": ["en", "ur"], "description": "Selected UI language" },
+        "useUrduDigits": { "type": "boolean", "description": "Display Eastern Arabic-Indic Urdu numerals" },
+        "onboardingCompleted": { "type": "boolean", "description": "Whether initial hotel setup wizard finished" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": [
+        "userId", "nameEn", "nameUr", "city", "address", "phone",
+        "ntnNumber", "strnNumber", "taxRatePercent", "serviceChargePercent",
+        "weekendMultiplier", "invoiceHeader", "invoiceFooter", "invoiceLangMode",
+        "preferredLang", "useUrduDigits", "onboardingCompleted", "createdAt", "updatedAt"
+      ]
+    },
+    "Room": {
+      "title": "Room",
+      "description": "Hotel or guest house room inventory and live status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "propertyId": { "type": "string" },
+        "roomNumber": { "type": "string" },
+        "floor": { "type": "string" },
+        "type": { "type": "string", "enum": ["SINGLE", "DOUBLE", "FAMILY", "SUITE"] },
+        "pricePerNight": { "type": "number" },
+        "capacity": { "type": "integer" },
+        "amenities": { "type": "string" },
+        "status": { "type": "string", "enum": ["AVAILABLE", "OCCUPIED", "RESERVED", "CLEANING", "MAINTENANCE"] },
+        "currentBookingId": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "propertyId", "roomNumber", "floor", "type", "pricePerNight",
+        "capacity", "amenities", "status", "currentBookingId", "notes", "createdAt", "updatedAt"
+      ]
+    },
+    "Guest": {
+      "title": "Guest",
+      "description": "Guest directory record with CNIC/passport and stay totals.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "propertyId": { "type": "string" },
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "cnic": { "type": "string" },
+        "address": { "type": "string" },
+        "idPhotoUri": { "type": "string" },
+        "totalVisits": { "type": "integer" },
+        "totalSpent": { "type": "number" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "propertyId", "name", "phone", "cnic", "address",
+        "idPhotoUri", "totalVisits", "totalSpent", "notes", "createdAt", "updatedAt"
+      ]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Room reservation, active stay, and combined hotel/restaurant folio bill.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "propertyId": { "type": "string" },
+        "roomId": { "type": "string" },
+        "roomNumber": { "type": "string" },
+        "guestId": { "type": "string" },
+        "guestName": { "type": "string" },
+        "guestPhone": { "type": "string" },
+        "guestCnic": { "type": "string" },
+        "guestAddress": { "type": "string" },
+        "numGuests": { "type": "integer" },
+        "checkInMillis": { "type": "integer" },
+        "checkOutMillis": { "type": "integer" },
+        "nights": { "type": "integer" },
+        "nightlyRate": { "type": "number" },
+        "extraCharges": { "type": "number" },
+        "restaurantTotal": { "type": "number" },
+        "discountAmount": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "serviceChargeAmount": { "type": "number" },
+        "advancePaid": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["NONE", "CASH", "CARD", "BANK", "JAZZCASH", "EASYPAISA"] },
+        "paymentRef": { "type": "string" },
+        "status": { "type": "string", "enum": ["RESERVED", "CHECKED_IN", "CHECKED_OUT", "CANCELLED"] },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "propertyId", "roomId", "roomNumber", "guestId", "guestName",
+        "guestPhone", "guestCnic", "guestAddress", "numGuests", "checkInMillis",
+        "checkOutMillis", "nights", "nightlyRate", "extraCharges", "restaurantTotal",
+        "discountAmount", "taxAmount", "serviceChargeAmount", "advancePaid",
+        "paidAmount", "paymentMethod", "paymentRef", "status", "notes", "createdAt", "updatedAt"
+      ]
+    },
+    "MenuItem": {
+      "title": "MenuItem",
+      "description": "Bilingual restaurant menu item with optional half-plate pricing.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "propertyId": { "type": "string" },
+        "nameEn": { "type": "string" },
+        "nameUr": { "type": "string" },
+        "category": { "type": "string" },
+        "price": { "type": "number" },
+        "halfPrice": { "type": "number" },
+        "available": { "type": "boolean" },
+        "prepMinutes": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "propertyId", "nameEn", "nameUr", "category",
+        "price", "halfPrice", "available", "prepMinutes", "createdAt", "updatedAt"
+      ]
+    },
+    "RestaurantOrder": {
+      "title": "RestaurantOrder",
+      "description": "POS order for dine-in, takeaway, delivery, or room service and Kitchen Display tracking.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "propertyId": { "type": "string" },
+        "orderNumber": { "type": "string" },
+        "orderType": { "type": "string", "enum": ["DINE_IN", "TAKEAWAY", "DELIVERY", "ROOM_SERVICE"] },
+        "tableNumber": { "type": "string" },
+        "bookingId": { "type": "string" },
+        "roomNumber": { "type": "string" },
+        "guestName": { "type": "string" },
+        "itemsSummary": { "type": "string" },
+        "items": { "type": "array", "description": "Bounded encoded line items (<= 40)" },
+        "subtotal": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "discountAmount": { "type": "number" },
+        "total": { "type": "number" },
+        "status": { "type": "string", "enum": ["NEW", "PREPARING", "READY", "SERVED", "BILLED", "CANCELLED"] },
+        "paymentMethod": { "type": "string" },
+        "paymentRef": { "type": "string" },
+        "paid": { "type": "boolean" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "propertyId", "orderNumber", "orderType", "tableNumber",
+        "bookingId", "roomNumber", "guestName", "itemsSummary", "items",
+        "subtotal", "taxAmount", "discountAmount", "total", "status",
+        "paymentMethod", "paymentRef", "paid", "notes", "createdAt", "updatedAt"
+      ]
+    },
+    "InventoryItem": {
+      "title": "InventoryItem",
+      "description": "Kitchen and hotel housekeeping stock item with low-stock alert threshold.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "propertyId": { "type": "string" },
+        "nameEn": { "type": "string" },
+        "nameUr": { "type": "string" },
+        "category": { "type": "string" },
+        "unit": { "type": "string" },
+        "quantity": { "type": "number" },
+        "minThreshold": { "type": "number" },
+        "unitCost": { "type": "number" },
+        "supplierName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "propertyId", "nameEn", "nameUr", "category", "unit",
+        "quantity", "minThreshold", "unitCost", "supplierName", "createdAt", "updatedAt"
+      ]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Daily operational expense record (utilities, groceries, salaries, maintenance).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "propertyId": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "amount": { "type": "number" },
+        "paymentMethod": { "type": "string" },
+        "notes": { "type": "string" },
+        "expenseDateMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "propertyId", "title", "category", "amount",
+        "paymentMethod", "notes", "expenseDateMillis", "createdAt", "updatedAt"
+      ]
+    },
+    "StaffMember": {
+      "title": "StaffMember",
+      "description": "Hotel/restaurant staff profile, role, attendance, salary, and advances.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "propertyId": { "type": "string" },
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "role": { "type": "string", "enum": ["OWNER", "MANAGER", "RECEPTIONIST", "CASHIER", "WAITER", "KITCHEN", "HOUSEKEEPING"] },
+        "pinCode": { "type": "string" },
+        "monthlySalary": { "type": "number" },
+        "advanceTaken": { "type": "number" },
+        "presentToday": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "propertyId", "name", "phone", "role", "pinCode",
+        "monthlySalary", "advanceTaken", "presentToday", "active", "createdAt", "updatedAt"
+      ]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Immutable staff audit trail recording sensitive actions and changes.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "propertyId": { "type": "string" },
+        "actorName": { "type": "string" },
+        "actorRole": { "type": "string" },
+        "action": { "type": "string" },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "propertyId", "actorName", "actorRole", "action", "details", "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/properties/{propertyId}": {
+      "schema": { "$ref": "#/entities/Property" },
+      "description": "Hotel/restaurant branch profiles owned by the authenticated user."
+    },
+    "/users/{userId}/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/Room" },
+      "description": "Rooms belonging to the owner's properties."
+    },
+    "/users/{userId}/guests/{guestId}": {
+      "schema": { "$ref": "#/entities/Guest" },
+      "description": "Guest directory and CNIC records."
+    },
+    "/users/{userId}/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Reservations, active stays, and combined folios."
+    },
+    "/users/{userId}/menuItems/{itemId}": {
+      "schema": { "$ref": "#/entities/MenuItem" },
+      "description": "Bilingual restaurant menu catalog."
+    },
+    "/users/{userId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/RestaurantOrder" },
+      "description": "POS orders and KDS status tracking."
+    },
+    "/users/{userId}/inventory/{itemId}": {
+      "schema": { "$ref": "#/entities/InventoryItem" },
+      "description": "Stock items and low-stock thresholds."
+    },
+    "/users/{userId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Daily operational expenses."
+    },
+    "/users/{userId}/staff/{staffId}": {
+      "schema": { "$ref": "#/entities/StaffMember" },
+      "description": "Staff accounts, role permissions, attendance, and payroll."
+    },
+    "/users/{userId}/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Audit logs of actions performed by staff."
+    }
+  }
+}
